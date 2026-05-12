@@ -80,6 +80,14 @@ def _create_wafer(config: ProviderConfig, _settings: Settings) -> BaseProvider:
     return WaferProvider(config)
 
 
+def _create_openai_compat(
+    config: ProviderConfig, _settings: Settings
+) -> BaseProvider:
+    from providers.openai_compat_generic import OpenAICompatProvider
+
+    return OpenAICompatProvider(config)
+
+
 PROVIDER_FACTORIES: dict[str, ProviderFactory] = {
     "nvidia_nim": _create_nvidia_nim,
     "open_router": _create_open_router,
@@ -89,6 +97,7 @@ PROVIDER_FACTORIES: dict[str, ProviderFactory] = {
     "ollama": _create_ollama,
     "kimi": _create_kimi,
     "wafer": _create_wafer,
+    "openai_compat": _create_openai_compat,
 }
 
 if set(PROVIDER_DESCRIPTORS) != set(SUPPORTED_PROVIDER_IDS) or set(
@@ -218,6 +227,15 @@ def _model_list_provider_ids_for_settings(settings: Settings) -> tuple[str, ...]
         if (
             descriptor.credential_env is not None
             and _credential_for(descriptor, settings).strip()
+        ):
+            provider_ids.append(provider_id)
+            continue
+        # Optional-credential providers (e.g. openai_compat targeting a local
+        # server): only discover when the user has explicitly referenced them.
+        if (
+            descriptor.credential_env is None
+            and descriptor.credential_attr is not None
+            and provider_id in referenced_provider_ids
         ):
             provider_ids.append(provider_id)
     return tuple(provider_ids)
